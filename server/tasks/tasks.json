@@ -1,0 +1,23 @@
+[
+  {
+    "id": "ef940c48-f05b-40de-9da5-cb2a9c5d458c",
+    "filename": "1780652160452-æä¹åç¬¬ä¸ç« .txt",
+    "novelPath": "D:\\novel_video_project\\source_novel\\1780652160452-æä¹åç¬¬ä¸ç« .txt",
+    "videoType": "short",
+    "params": {
+      "segmentLength": 500,
+      "imageStyle": "唯美插画",
+      "voiceType": "女声温柔",
+      "speed": 1,
+      "bgMusic": "轻音乐",
+      "volume": 80,
+      "resolution": "1080p"
+    },
+    "status": "completed",
+    "progress": 100,
+    "createdAt": "2026-06-05T09:36:11.778Z",
+    "updatedAt": "2026-06-05T09:37:43.386Z",
+    "outputPath": "D:\\novel_video_project\\output_videos\\video_ef940c48-f05b-40de-9da5-cb2a9c5d458c.mp4",
+    "outputFilename": "video_ef940c48-f05b-40de-9da5-cb2a9c5d458c.mp4"
+  }
+]

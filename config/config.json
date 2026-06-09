@@ -1,0 +1,54 @@
+{
+    "project_name": "小说短视频自动化项目",
+    "source_novel_dir": "D:\\novel_video_project\\source_novel",
+    "output_dirs": {
+        "douyin_video": "D:\\novel_video_project\\douyin_video",
+        "short_video": "D:\\novel_video_project\\short_video",
+        "comic_video": "D:\\novel_video_project\\comic_video"
+    },
+    "temp_dir": "D:\\novel_video_project\\temp",
+    "split_config": {
+        "douyin_count": 5,
+        "douyin_max_length": 50,
+        "short_video_count": 3,
+        "short_video_max_length": 100,
+        "comic_count": 3,
+        "comic_max_length": 150
+    },
+    "sd_api": {
+        "provider": "local",
+        "api_url": "http://127.0.0.1:7860/sdapi/v1/txt2img",
+        "api_key": "",
+        "image_size": {
+            "width": 512,
+            "height": 896
+        },
+        "style_preset": "cinematic",
+        "steps": 20,
+        "cfg_scale": 7,
+        "negative_prompt": "low quality, blurry, text, watermark, ugly, deformed"
+    },
+    "tts_config": {
+        "voice": "zh-CN-XiaoxiaoNeural",
+        "rate": "+0%",
+        "volume": "+0%"
+    },
+    "video_config": {
+        "fps": 24,
+        "codec": "libx264",
+        "audio_codec": "aac",
+        "pix_fmt": "yuv420p"
+    },
+    "ending_text": {
+        "douyin": "关注我，看更多精彩故事！{key}",
+        "short_video": "感谢观看，下期再见！{key}",
+        "comic": "精彩继续，敬请期待！{key}"
+    },
+    "keyword_replace": {
+        "{key}": ""
+    },
+    "constraints": {
+        "max_concurrent": 1,
+        "delay_between_tasks": 2
+    }
+}
