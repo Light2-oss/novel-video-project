@@ -30,7 +30,20 @@ const PORT = 3001;
 // Middleware
 app.use(cors());
 app.use(express.json());
+// 静态文件服务 - 支持子文件夹中的视频
 app.use('/output_videos', express.static(path.join(__dirname, '..', 'output_videos')));
+
+// 添加一个路由来处理子文件夹中的视频
+app.get('/output_videos/:type/:filename', (req, res) => {
+    const { type, filename } = req.params;
+    const filePath = path.join(outputVideosDir, type, filename);
+    
+    if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ error: '文件不存在' });
+    }
+    
+    res.sendFile(filePath);
+});
 
 // Ensure directories exist
 const sourceNovelDir = path.join(__dirname, '..', 'source_novel');
@@ -198,6 +211,22 @@ async function deleteTask(id) {
     return result;
 }
 
+async function saveVideoRecord(videoInfo) {
+    const [result] = await pool.execute(
+        `INSERT INTO videos (task_id, video_type, file_path, file_size, duration, resolution) 
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+            videoInfo.taskId,
+            videoInfo.videoType,
+            videoInfo.filePath,
+            videoInfo.fileSize,
+            videoInfo.duration,
+            videoInfo.resolution
+        ]
+    );
+    return result;
+}
+
 async function saveNovelFile(fileInfo) {
     const [result] = await pool.execute(
         `INSERT INTO novels (filename, original_name, file_path, file_size) 
@@ -264,7 +293,7 @@ app.post('/api/tasks', async (req, res) => {
             id: uuidv4(),
             filename: novelFile,
             novelPath: path.join(sourceNovelDir, novelFile),
-            videoType: videoType || 'short',
+            videoType: videoType || 'douyin',
             params: {
                 segmentLength: params?.segmentLength || 150,
                 imageStyle: params?.imageStyle || '唯美插画',
@@ -342,9 +371,29 @@ app.delete('/api/tasks/:id', async (req, res) => {
 app.get('/api/download/:filename', (req, res) => {
     try {
         const filename = req.params.filename;
-        const filePath = path.join(outputVideosDir, filename);
+        
+        // 先在子文件夹中查找
+        const videoTypes = ['douyin', 'fanqie_ai', 'anime'];
+        let filePath = null;
+        
+        for (const type of videoTypes) {
+            const typeDir = path.join(outputVideosDir, type);
+            const possiblePath = path.join(typeDir, filename);
+            if (fs.existsSync(possiblePath)) {
+                filePath = possiblePath;
+                break;
+            }
+        }
+        
+        // 如果没找到，再检查根目录（兼容旧文件）
+        if (!filePath) {
+            const rootPath = path.join(outputVideosDir, filename);
+            if (fs.existsSync(rootPath)) {
+                filePath = rootPath;
+            }
+        }
 
-        if (!fs.existsSync(filePath)) {
+        if (!filePath) {
             return res.status(404).json({ error: '文件不存在' });
         }
 
@@ -358,14 +407,20 @@ app.get('/api/download/:filename', (req, res) => {
 async function startGeneration(task) {
     await updateTaskStatus(task.id, { status: 'processing', progress: 10 });
 
+    // 根据视频类型创建子文件夹
+    const videoTypeDir = path.join(outputVideosDir, task.videoType);
+    if (!fs.existsSync(videoTypeDir)) {
+        fs.mkdirSync(videoTypeDir, { recursive: true });
+    }
+
     const outputFilename = `video_${task.id}.mp4`;
-    const outputPath = path.join(outputVideosDir, outputFilename);
+    const outputPath = path.join(videoTypeDir, outputFilename);
 
     // 映射 videoType 到 main.py 期望的类型
     const videoTypeMap = {
-        'short': 'short_video',
         'douyin': 'douyin',
-        'long': 'comic'
+        'fanqie_ai': 'fanqie_ai',
+        'anime': 'anime'
     };
 
     // Prepare generation script
@@ -376,7 +431,7 @@ async function startGeneration(task) {
         mainPyPath,
         '--novel', task.novelPath,
         '--output', outputPath,
-        '--video-type', videoTypeMap[task.videoType] || 'short_video',
+        '--video-type', videoTypeMap[task.videoType] || 'douyin',
         '--segment-length', task.params.segmentLength.toString(),
         '--image-style', task.params.imageStyle,
         '--voice-type', task.params.voiceType,
@@ -406,6 +461,25 @@ async function startGeneration(task) {
 
     pythonProcess.on('close', async (code) => {
         if (code === 0 && fs.existsSync(outputPath)) {
+            // 获取视频文件信息
+            const stats = fs.statSync(outputPath);
+            const fileSize = stats.size;
+            
+            // 保存视频记录到数据库
+            try {
+                await saveVideoRecord({
+                    taskId: task.id,
+                    videoType: task.videoType,
+                    filePath: outputPath,
+                    fileSize: fileSize,
+                    duration: null,  // 可以通过ffprobe获取，暂时不获取
+                    resolution: task.params?.resolution || '1080p'
+                });
+                console.log(`视频记录已保存到数据库: ${outputPath}`);
+            } catch (dbError) {
+                console.error('保存视频记录失败:', dbError.message);
+            }
+            
             await updateTaskStatus(task.id, { 
                 status: 'completed', 
                 progress: 100,

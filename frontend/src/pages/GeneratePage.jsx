@@ -9,7 +9,7 @@ import ProgressRing from '../components/ProgressRing'
 function GeneratePage() {
   const [file, setFile] = useState(null)
   const [uploadedFilename, setUploadedFilename] = useState('')
-  const [videoType, setVideoType] = useState('short')
+  const [videoType, setVideoType] = useState('douyin')
   const [params, setParams] = useState({
     segmentLength: 150,
     imageStyle: '唯美插画',
@@ -138,7 +138,7 @@ function GeneratePage() {
             <div className="flex items-center gap-3 mb-3">
               <div className="w-3 h-3 rounded-full bg-purple-500"></div>
               <span className="text-sm text-gray-400">
-                视频类型: {videoType === 'short' ? '短视频 (15-60秒)' : videoType === 'douyin' ? '抖音视频 (15-30秒)' : '长视频 (1-5分钟)'}
+                视频类型: {videoType === 'douyin' ? '抖音短视频 (15-30秒)' : videoType === 'fanqie_ai' ? '番茄AI仿真人 (15-60秒)' : '动漫 (1-5分钟)'}
               </span>
             </div>
             <div className="flex items-center gap-3">

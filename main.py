@@ -80,8 +80,8 @@ class NovelVideoAutomation:
             'novel_path': novel_path,
             'novel_name': Path(novel_path).stem,
             'douyin': [],
-            'short_video': [],
-            'comic': [],
+            'fanqie_ai': [],
+            'anime': [],
             'errors': []
         }
 
@@ -94,8 +94,8 @@ class NovelVideoAutomation:
             temp_dir = os.path.join(self.config['temp_dir'], novel_name)
             Path(temp_dir).mkdir(parents=True, exist_ok=True)
 
-            # 2. 处理抖音短文案
-            self.log(f"步骤2: 处理抖音短文案 ({len(novel_data['douyin'])}条)...")
+            # 2. 处理抖音短视频文案
+            self.log(f"步骤2: 处理抖音短视频文案 ({len(novel_data['douyin'])}条)...")
             for item in novel_data['douyin']:
                 try:
                     index = item['index']
@@ -105,120 +105,120 @@ class NovelVideoAutomation:
                     self.log(f"  生成图片 [{index}]...")
                     image_path = os.path.join(temp_dir, f"douyin_{index:02d}.png")
                     if not self.image_gen.generate_image(content, image_path):
-                        results['errors'].append(f"抖音文案{index}图片生成失败")
+                        results['errors'].append(f"抖音短视频文案{index}图片生成失败")
                         continue
 
                     # 生成音频
                     self.log(f"  生成音频 [{index}]...")
                     audio_path = os.path.join(temp_dir, f"douyin_{index:02d}.mp3")
                     if not self.tts_gen.generate_audio(item['full_text'], audio_path):
-                        results['errors'].append(f"抖音文案{index}音频生成失败")
+                        results['errors'].append(f"抖音短视频文案{index}音频生成失败")
                         continue
 
                     # 合成视频
                     self.log(f"  合成视频 [{index}]...")
-                    output_dir = os.path.join(self.config['output_dirs']['douyin_video'], novel_name)
+                    output_dir = os.path.join(self.config['output_dirs']['douyin'], novel_name)
                     Path(output_dir).mkdir(parents=True, exist_ok=True)
                     video_path = os.path.join(output_dir, f"{novel_name}_douyin_{index:02d}.mp4")
                     if self.video_composer.compose_video(image_path, audio_path, video_path):
                         results['douyin'].append(video_path)
-                        self.log(f"  抖音视频生成成功: {video_path}")
+                        self.log(f"  抖音短视频生成成功: {video_path}")
                     else:
-                        results['errors'].append(f"抖音文案{index}视频合成失败")
+                        results['errors'].append(f"抖音短视频文案{index}视频合成失败")
 
                     # 延迟，避免请求过快
                     delay = self.config['constraints'].get('delay_between_tasks', 2)
                     time.sleep(delay)
 
                 except Exception as e:
-                    error_msg = f"处理抖音文案{index}时出错: {str(e)}"
+                    error_msg = f"处理抖音短视频文案{index}时出错: {str(e)}"
                     self.log(f"  错误: {error_msg}")
                     results['errors'].append(error_msg)
 
-            # 3. 处理普通短视频文案
-            self.log(f"步骤3: 处理普通短视频文案 ({len(novel_data['short_video'])}条)...")
-            for item in novel_data['short_video']:
+            # 3. 处理番茄AI仿真人视频文案
+            self.log(f"步骤3: 处理番茄AI仿真人视频文案 ({len(novel_data['fanqie_ai'])}条)...")
+            for item in novel_data['fanqie_ai']:
                 try:
                     index = item['index']
                     content = item['content']
 
                     # 生成图片
                     self.log(f"  生成图片 [{index}]...")
-                    image_path = os.path.join(temp_dir, f"short_video_{index:02d}.png")
+                    image_path = os.path.join(temp_dir, f"fanqie_ai_{index:02d}.png")
                     if not self.image_gen.generate_image(content, image_path):
-                        results['errors'].append(f"短视频文案{index}图片生成失败")
+                        results['errors'].append(f"番茄AI仿真人视频文案{index}图片生成失败")
                         continue
 
                     # 生成音频
                     self.log(f"  生成音频 [{index}]...")
-                    audio_path = os.path.join(temp_dir, f"short_video_{index:02d}.mp3")
+                    audio_path = os.path.join(temp_dir, f"fanqie_ai_{index:02d}.mp3")
                     if not self.tts_gen.generate_audio(item['full_text'], audio_path):
-                        results['errors'].append(f"短视频文案{index}音频生成失败")
+                        results['errors'].append(f"番茄AI仿真人视频文案{index}音频生成失败")
                         continue
 
                     # 合成视频
                     self.log(f"  合成视频 [{index}]...")
-                    output_dir = os.path.join(self.config['output_dirs']['short_video'], novel_name)
+                    output_dir = os.path.join(self.config['output_dirs']['fanqie_ai'], novel_name)
                     Path(output_dir).mkdir(parents=True, exist_ok=True)
-                    video_path = os.path.join(output_dir, f"{novel_name}_short_video_{index:02d}.mp4")
+                    video_path = os.path.join(output_dir, f"{novel_name}_fanqie_ai_{index:02d}.mp4")
                     if self.video_composer.compose_video(image_path, audio_path, video_path):
-                        results['short_video'].append(video_path)
-                        self.log(f"  短视频生成成功: {video_path}")
+                        results['fanqie_ai'].append(video_path)
+                        self.log(f"  番茄AI仿真人视频生成成功: {video_path}")
                     else:
-                        results['errors'].append(f"短视频文案{index}视频合成失败")
+                        results['errors'].append(f"番茄AI仿真人视频文案{index}视频合成失败")
 
                     # 延迟
                     delay = self.config['constraints'].get('delay_between_tasks', 2)
                     time.sleep(delay)
 
                 except Exception as e:
-                    error_msg = f"处理短视频文案{index}时出错: {str(e)}"
+                    error_msg = f"处理番茄AI仿真人视频文案{index}时出错: {str(e)}"
                     self.log(f"  错误: {error_msg}")
                     results['errors'].append(error_msg)
 
-            # 4. 处理动态漫剧本
-            self.log(f"步骤4: 处理动态漫剧本 ({len(novel_data['comic'])}段)...")
-            for item in novel_data['comic']:
+            # 4. 处理动漫剧本
+            self.log(f"步骤4: 处理动漫剧本 ({len(novel_data['anime'])}段)...")
+            for item in novel_data['anime']:
                 try:
                     index = item['index']
                     content = item['content']
 
                     # 生成图片
                     self.log(f"  生成图片 [{index}]...")
-                    image_path = os.path.join(temp_dir, f"comic_{index:02d}.png")
+                    image_path = os.path.join(temp_dir, f"anime_{index:02d}.png")
                     if not self.image_gen.generate_image(content, image_path):
-                        results['errors'].append(f"动态漫{index}图片生成失败")
+                        results['errors'].append(f"动漫{index}图片生成失败")
                         continue
 
                     # 生成音频
                     self.log(f"  生成音频 [{index}]...")
-                    audio_path = os.path.join(temp_dir, f"comic_{index:02d}.mp3")
+                    audio_path = os.path.join(temp_dir, f"anime_{index:02d}.mp3")
                     if not self.tts_gen.generate_audio(item['full_text'], audio_path):
-                        results['errors'].append(f"动态漫{index}音频生成失败")
+                        results['errors'].append(f"动漫{index}音频生成失败")
                         continue
 
                     # 合成视频
                     self.log(f"  合成视频 [{index}]...")
-                    output_dir = os.path.join(self.config['output_dirs']['comic_video'], novel_name)
+                    output_dir = os.path.join(self.config['output_dirs']['anime'], novel_name)
                     Path(output_dir).mkdir(parents=True, exist_ok=True)
-                    video_path = os.path.join(output_dir, f"{novel_name}_comic_{index:02d}.mp4")
+                    video_path = os.path.join(output_dir, f"{novel_name}_anime_{index:02d}.mp4")
                     if self.video_composer.compose_video(image_path, audio_path, video_path):
-                        results['comic'].append(video_path)
-                        self.log(f"  动态漫视频生成成功: {video_path}")
+                        results['anime'].append(video_path)
+                        self.log(f"  动漫视频生成成功: {video_path}")
                     else:
-                        results['errors'].append(f"动态漫{index}视频合成失败")
+                        results['errors'].append(f"动漫{index}视频合成失败")
 
                     # 延迟
                     delay = self.config['constraints'].get('delay_between_tasks', 2)
                     time.sleep(delay)
 
                 except Exception as e:
-                    error_msg = f"处理动态漫{index}时出错: {str(e)}"
+                    error_msg = f"处理动漫{index}时出错: {str(e)}"
                     self.log(f"  错误: {error_msg}")
                     results['errors'].append(error_msg)
 
             self.log(f"小说处理完成: {novel_path}")
-            self.log(f"生成视频统计: 抖音{len(results['douyin'])}个, 短视频{len(results['short_video'])}个, 动态漫{len(results['comic'])}个")
+            self.log(f"生成视频统计: 抖音短视频{len(results['douyin'])}个, 番茄AI仿真人视频{len(results['fanqie_ai'])}个, 动漫{len(results['anime'])}个")
 
             if results['errors']:
                 self.log(f"处理过程中出现{len(results['errors'])}个错误")
@@ -278,11 +278,11 @@ class NovelVideoAutomation:
         self.log("=" * 60)
 
         total_douyin = sum(len(r['douyin']) for r in all_results)
-        total_short = sum(len(r['short_video']) for r in all_results)
-        total_comic = sum(len(r['comic']) for r in all_results)
+        total_fanqie_ai = sum(len(r['fanqie_ai']) for r in all_results)
+        total_anime = sum(len(r['anime']) for r in all_results)
         total_errors = sum(len(r['errors']) for r in all_results)
 
-        self.log(f"总计生成视频: 抖音{total_douyin}个, 短视频{total_short}个, 动态漫{total_comic}个")
+        self.log(f"总计生成视频: 抖音短视频{total_douyin}个, 番茄AI仿真人视频{total_fanqie_ai}个, 动漫{total_anime}个")
         self.log(f"总计错误: {total_errors}个")
 
         return all_results
@@ -318,7 +318,7 @@ def main():
     # 新增的Web接口参数
     parser.add_argument('--novel', help='小说文件路径', default=None)
     parser.add_argument('--output', help='输出视频文件路径', default=None)
-    parser.add_argument('--video-type', help='视频类型: short/douyin/comic', default='short')
+    parser.add_argument('--video-type', help='视频类型: douyin/fanqie_ai/anime', default='douyin')
     parser.add_argument('--segment-length', help='每段字数', type=int, default=150)
     parser.add_argument('--image-style', help='图片风格', default='唯美插画')
     parser.add_argument('--voice-type', help='语音类型', default='女声温柔')
@@ -363,7 +363,7 @@ def main():
         # 处理单个文件
         result = automation.process_single_novel(args.file)
         print(f"\n处理完成: {result['novel_name']}")
-        print(f"生成视频: 抖音{len(result['douyin'])}个, 短视频{len(result['short_video'])}个, 动态漫{len(result['comic'])}个")
+        print(f"生成视频: 抖音短视频{len(result['douyin'])}个, 番茄AI仿真人视频{len(result['fanqie_ai'])}个, 动漫{len(result['anime'])}个")
         if result['errors']:
             print(f"错误: {len(result['errors'])}个")
     elif args.all:

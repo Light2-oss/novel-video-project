@@ -2,18 +2,18 @@
     "project_name": "小说短视频自动化项目",
     "source_novel_dir": "D:\\novel_video_project\\source_novel",
     "output_dirs": {
-        "douyin_video": "D:\\novel_video_project\\videos\\douyin_video",
-        "short_video": "D:\\novel_video_project\\videos\\short_video",
-        "comic_video": "D:\\novel_video_project\\videos\\comic_video"
+        "douyin": "D:\\novel_video_project\\output_videos\\douyin",
+        "fanqie_ai": "D:\\novel_video_project\\output_videos\\fanqie_ai",
+        "anime": "D:\\novel_video_project\\output_videos\\anime"
     },
     "temp_dir": "D:\\novel_video_project\\temp",
     "split_config": {
         "douyin_count": 5,
         "douyin_max_length": 50,
-        "short_video_count": 3,
-        "short_video_max_length": 100,
-        "comic_count": 3,
-        "comic_max_length": 150
+        "fanqie_ai_count": 3,
+        "fanqie_ai_max_length": 100,
+        "anime_count": 3,
+        "anime_max_length": 150
     },
     "sd_api": {
         "provider": "local",
@@ -45,8 +45,8 @@
     },
     "ending_text": {
         "douyin": "关注我，看更多精彩故事！{key}",
-        "short_video": "感谢观看，下期再见！{key}",
-        "comic": "精彩继续，敬请期待！{key}"
+        "fanqie_ai": "感谢观看，下期再见！{key}",
+        "anime": "精彩继续，敬请期待！{key}"
     },
     "keyword_replace": {
         "{key}": ""

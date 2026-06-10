@@ -83,13 +83,13 @@ class NovelSplitter:
 
         return results
 
-    def split_into_short_video(self, text: str, novel_name: str = "") -> List[Dict]:
+    def split_into_fanqie_ai(self, text: str, novel_name: str = "") -> List[Dict]:
         """
-        拆分为普通短视频文案
+        拆分为番茄AI仿真人视频文案
         返回3条文案，每条最多100字
         """
-        count = self.split_config['short_video_count']
-        max_length = self.split_config['short_video_max_length']
+        count = self.split_config['fanqie_ai_count']
+        max_length = self.split_config['fanqie_ai_max_length']
 
         sentences = self.split_sentences(text)
         results = []
@@ -104,12 +104,12 @@ class NovelSplitter:
 
             if current_text:
                 # 添加片尾
-                ending = self.ending_text['short_video']
+                ending = self.ending_text['fanqie_ai']
                 for key, value in self.keyword_replace.items():
                     ending = ending.replace(key, value)
 
                 results.append({
-                    'type': 'short_video',
+                    'type': 'fanqie_ai',
                     'index': i + 1,
                     'novel_name': novel_name,
                     'content': current_text.strip(),
@@ -126,13 +126,13 @@ class NovelSplitter:
 
         return results
 
-    def split_into_comic(self, text: str, novel_name: str = "") -> List[Dict]:
+    def split_into_anime(self, text: str, novel_name: str = "") -> List[Dict]:
         """
-        拆分为动态漫剧本
+        拆分为动漫剧本
         返回3段剧本，每段最多150字
         """
-        count = self.split_config['comic_count']
-        max_length = self.split_config['comic_max_length']
+        count = self.split_config['anime_count']
+        max_length = self.split_config['anime_max_length']
 
         sentences = self.split_sentences(text)
         results = []
@@ -147,12 +147,12 @@ class NovelSplitter:
 
             if current_text:
                 # 添加片尾
-                ending = self.ending_text['comic']
+                ending = self.ending_text['anime']
                 for key, value in self.keyword_replace.items():
                     ending = ending.replace(key, value)
 
                 results.append({
-                    'type': 'comic',
+                    'type': 'anime',
                     'index': i + 1,
                     'novel_name': novel_name,
                     'content': current_text.strip(),
@@ -181,8 +181,8 @@ class NovelSplitter:
             'novel_name': novel_name,
             'source_file': file_path,
             'douyin': self.split_into_douyin(content, novel_name),
-            'short_video': self.split_into_short_video(content, novel_name),
-            'comic': self.split_into_comic(content, novel_name)
+            'fanqie_ai': self.split_into_fanqie_ai(content, novel_name),
+            'anime': self.split_into_anime(content, novel_name)
         }
 
     def process_all_novels(self, directory: str = None) -> List[Dict]:
