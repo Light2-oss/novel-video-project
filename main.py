@@ -117,7 +117,8 @@ class NovelVideoAutomation:
 
                     # 合成视频
                     self.log(f"  合成视频 [{index}]...")
-                    output_dir = self.config['output_dirs']['douyin_video']
+                    output_dir = os.path.join(self.config['output_dirs']['douyin_video'], novel_name)
+                    Path(output_dir).mkdir(parents=True, exist_ok=True)
                     video_path = os.path.join(output_dir, f"{novel_name}_douyin_{index:02d}.mp4")
                     if self.video_composer.compose_video(image_path, audio_path, video_path):
                         results['douyin'].append(video_path)
@@ -157,7 +158,8 @@ class NovelVideoAutomation:
 
                     # 合成视频
                     self.log(f"  合成视频 [{index}]...")
-                    output_dir = self.config['output_dirs']['short_video']
+                    output_dir = os.path.join(self.config['output_dirs']['short_video'], novel_name)
+                    Path(output_dir).mkdir(parents=True, exist_ok=True)
                     video_path = os.path.join(output_dir, f"{novel_name}_short_video_{index:02d}.mp4")
                     if self.video_composer.compose_video(image_path, audio_path, video_path):
                         results['short_video'].append(video_path)
@@ -197,7 +199,8 @@ class NovelVideoAutomation:
 
                     # 合成视频
                     self.log(f"  合成视频 [{index}]...")
-                    output_dir = self.config['output_dirs']['comic_video']
+                    output_dir = os.path.join(self.config['output_dirs']['comic_video'], novel_name)
+                    Path(output_dir).mkdir(parents=True, exist_ok=True)
                     video_path = os.path.join(output_dir, f"{novel_name}_comic_{index:02d}.mp4")
                     if self.video_composer.compose_video(image_path, audio_path, video_path):
                         results['comic'].append(video_path)

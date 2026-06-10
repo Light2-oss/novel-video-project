@@ -8,6 +8,35 @@ import subprocess
 from typing import Dict, Optional
 from pathlib import Path
 
+# 优先使用完整版 ffmpeg
+_FFMPEG_PATH = os.environ.get('FFMPEG_PATH', 'ffmpeg')
+_FFPROBE_PATH = os.environ.get('FFPROBE_PATH', 'ffprobe')
+
+# 检查是否存在完整版 ffmpeg
+_FULL_BUILD_PATHS = [
+    r'D:\ffmpeg-2026-06-08-git-6028720d70-full_build\bin\ffmpeg.exe',
+    r'D:\ffmpeg\bin\ffmpeg.exe',
+    r'C:\ffmpeg\bin\ffmpeg.exe',
+]
+_FFPROBE_FULL_BUILD_PATHS = [
+    r'D:\ffmpeg-2026-06-08-git-6028720d70-full_build\bin\ffprobe.exe',
+    r'D:\ffmpeg\bin\ffprobe.exe',
+    r'C:\ffmpeg\bin\ffprobe.exe',
+]
+
+for path in _FULL_BUILD_PATHS:
+    if os.path.exists(path):
+        _FFMPEG_PATH = path
+        break
+
+for path in _FFPROBE_FULL_BUILD_PATHS:
+    if os.path.exists(path):
+        _FFPROBE_PATH = path
+        break
+
+FFMPEG_PATH = _FFMPEG_PATH
+FFPROBE_PATH = _FFPROBE_PATH
+
 
 class VideoComposer:
     """视频合成器"""
@@ -30,7 +59,7 @@ class VideoComposer:
     def check_ffmpeg_installed(self) -> bool:
         """检查ffmpeg是否已安装"""
         try:
-            result = subprocess.run(['ffmpeg', '-version'], capture_output=True, text=True)
+            result = subprocess.run([FFMPEG_PATH, '-version'], capture_output=True, text=True)
             return result.returncode == 0
         except FileNotFoundError:
             return False
@@ -38,10 +67,12 @@ class VideoComposer:
     def get_audio_duration(self, audio_path: str) -> float:
         """
         获取音频时长（秒）
+        支持 mp3 和 m4a 格式
         """
         try:
+            # 先尝试直接获取时长
             cmd = [
-                'ffprobe',
+                FFPROBE_PATH,
                 '-v', 'error',
                 '-show_entries', 'format=duration',
                 '-of', 'default=noprint_wrappers=1:nokey=1',
@@ -50,11 +81,40 @@ class VideoComposer:
 
             result = subprocess.run(cmd, capture_output=True, text=True)
 
-            if result.returncode == 0:
+            if result.returncode == 0 and result.stdout.strip():
                 return float(result.stdout.strip())
-            else:
-                print(f"获取音频时长失败: {result.stderr}")
-                return 0.0
+            
+            # 如果失败，尝试使用 -ignore_unknown 选项
+            cmd2 = [
+                FFPROBE_PATH,
+                '-v', 'error',
+                '-ignore_unknown',
+                '-show_entries', 'format=duration',
+                '-of', 'default=noprint_wrappers=1:nokey=1',
+                audio_path
+            ]
+            
+            result2 = subprocess.run(cmd2, capture_output=True, text=True)
+            
+            if result2.returncode == 0 and result2.stdout.strip():
+                return float(result2.stdout.strip())
+            
+            # 如果还是失败，尝试获取流时长
+            cmd3 = [
+                FFPROBE_PATH,
+                '-v', 'error',
+                '-show_entries', 'stream=duration',
+                '-of', 'default=noprint_wrappers=1:nokey=1',
+                audio_path
+            ]
+            
+            result3 = subprocess.run(cmd3, capture_output=True, text=True)
+            
+            if result3.returncode == 0 and result3.stdout.strip():
+                return float(result3.stdout.strip())
+            
+            print(f"获取音频时长失败: {result.stderr}")
+            return 0.0
 
         except Exception as e:
             print(f"获取音频时长出错: {str(e)}")
@@ -66,7 +126,7 @@ class VideoComposer:
         """
         try:
             cmd = [
-                'ffprobe',
+                FFPROBE_PATH,
                 '-v', 'error',
                 '-select_streams', 'v:0',
                 '-show_entries', 'stream=width,height',
@@ -117,7 +177,7 @@ class VideoComposer:
             # 基础ffmpeg命令
             # 使用loop 1让图片循环，-t指定时长
             cmd = [
-                'ffmpeg',
+                FFMPEG_PATH,
                 '-y',  # 覆盖输出文件
                 '-loop', '1',  # 循环图片
                 '-i', image_path,  # 输入图片
@@ -186,7 +246,7 @@ class VideoComposer:
             subtitle_filter = f"subtitles={temp_srt}:force_style='Fontsize={font_size},PrimaryColour=&H{font_color}&'"
 
             cmd = [
-                'ffmpeg',
+                FFMPEG_PATH,
                 '-y',
                 '-loop', '1',
                 '-i', image_path,

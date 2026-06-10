@@ -2,9 +2,9 @@
     "project_name": "小说短视频自动化项目",
     "source_novel_dir": "D:\\novel_video_project\\source_novel",
     "output_dirs": {
-        "douyin_video": "D:\\novel_video_project\\douyin_video",
-        "short_video": "D:\\novel_video_project\\short_video",
-        "comic_video": "D:\\novel_video_project\\comic_video"
+        "douyin_video": "D:\\novel_video_project\\videos\\douyin_video",
+        "short_video": "D:\\novel_video_project\\videos\\short_video",
+        "comic_video": "D:\\novel_video_project\\videos\\comic_video"
     },
     "temp_dir": "D:\\novel_video_project\\temp",
     "split_config": {
@@ -26,7 +26,11 @@
         "style_preset": "cinematic",
         "steps": 20,
         "cfg_scale": 7,
-        "negative_prompt": "low quality, blurry, text, watermark, ugly, deformed"
+        "sampler": "DPM++ 2M Karras",
+        "model": "",
+        "negative_prompt": "low quality, blurry, text, watermark, ugly, deformed, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry, artist name",
+        "fallback_to_color": true,
+        "timeout": 300
     },
     "tts_config": {
         "voice": "zh-CN-XiaoxiaoNeural",

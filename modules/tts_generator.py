@@ -30,9 +30,9 @@ class TTSGenerator:
     def check_edge_tts_installed(self) -> bool:
         """检查edge-tts是否已安装"""
         try:
-            result = subprocess.run(['edge-tts', '--version'], capture_output=True, text=True)
-            return result.returncode == 0
-        except FileNotFoundError:
+            import edge_tts
+            return True
+        except ImportError:
             return False
 
     def install_edge_tts(self) -> bool:
@@ -52,7 +52,7 @@ class TTSGenerator:
 
     def generate_audio_sync(self, text: str, output_path: str, voice: str = None) -> bool:
         """
-        同步生成音频文件
+        同步生成音频文件（使用 edge-tts 命令行）
         """
         if voice is None:
             voice = self.tts_config.get('voice', 'zh-CN-XiaoxiaoNeural')
@@ -61,11 +61,18 @@ class TTSGenerator:
         volume = self.tts_config.get('volume', '+0%')
 
         try:
+            # 确保输出目录存在
+            output_dir = os.path.dirname(output_path)
+            Path(output_dir).mkdir(parents=True, exist_ok=True)
+
+            # 使用临时文件避免权限问题
+            temp_path = output_path + '.tmp'
+
             # 构建edge-tts命令
             cmd = [
                 'edge-tts',
                 '--text', text,
-                '--write-media', output_path,
+                '--write-media', temp_path,
                 '--voice', voice,
                 '--rate=' + rate,
                 '--volume=' + volume
@@ -76,10 +83,18 @@ class TTSGenerator:
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
 
             if result.returncode == 0:
+                # 移动临时文件到最终位置
+                if os.path.exists(temp_path):
+                    if os.path.exists(output_path):
+                        os.remove(output_path)
+                    os.rename(temp_path, output_path)
                 print(f"音频生成成功: {output_path}")
                 return True
             else:
                 print(f"音频生成失败: {result.stderr}")
+                # 清理临时文件
+                if os.path.exists(temp_path):
+                    os.remove(temp_path)
                 return False
 
         except subprocess.TimeoutExpired:
@@ -91,9 +106,13 @@ class TTSGenerator:
 
     async def generate_audio_async(self, text: str, output_path: str, voice: str = None) -> bool:
         """
-        异步生成音频文件
+        异步生成音频文件（使用 edge_tts Python API）
         """
-        import edge_tts
+        try:
+            import edge_tts
+        except ImportError:
+            print("edge_tts 模块未安装")
+            return False
 
         if voice is None:
             voice = self.tts_config.get('voice', 'zh-CN-XiaoxiaoNeural')
@@ -102,22 +121,38 @@ class TTSGenerator:
         volume = self.tts_config.get('volume', '+0%')
 
         try:
-            print(f"正在生成音频: {text[:30]}...")
+            # 确保输出目录存在
+            output_dir = os.path.dirname(output_path)
+            Path(output_dir).mkdir(parents=True, exist_ok=True)
+
+            # 使用临时文件避免权限问题
+            temp_path = output_path + '.tmp'
+
+            print(f"正在异步生成音频: {text[:30]}...")
 
             communicate = edge_tts.Communicate(text, voice, rate=rate, volume=volume)
-            await communicate.save(output_path)
+            await communicate.save(temp_path)
+
+            # 移动临时文件到最终位置
+            if os.path.exists(temp_path):
+                if os.path.exists(output_path):
+                    os.remove(output_path)
+                os.rename(temp_path, output_path)
 
             print(f"音频生成成功: {output_path}")
             return True
 
         except Exception as e:
             print(f"生成音频时出错: {str(e)}")
+            # 清理临时文件
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
             return False
 
     def generate_audio(self, text: str, output_path: str, voice: str = None) -> bool:
         """
         生成音频主入口
-        优先使用同步方式，失败则尝试异步方式
+        优先使用异步方式（更稳定），失败则尝试同步方式
         """
         # 检查edge-tts是否安装
         if not self.check_edge_tts_installed():
@@ -125,16 +160,17 @@ class TTSGenerator:
                 print("无法安装edge-tts，请手动安装: pip install edge-tts")
                 return False
 
-        # 尝试同步方式
-        success = self.generate_audio_sync(text, output_path, voice)
+        # 优先尝试异步方式（使用 Python API，更稳定）
+        try:
+            success = asyncio.run(self.generate_audio_async(text, output_path, voice))
+            if success:
+                return True
+        except Exception as e:
+            print(f"异步生成音频失败: {str(e)}")
 
-        if not success:
-            # 尝试异步方式
-            try:
-                success = asyncio.run(self.generate_audio_async(text, output_path, voice))
-            except Exception as e:
-                print(f"异步生成音频失败: {str(e)}")
-                success = False
+        # 回退到同步方式（命令行）
+        print("尝试使用命令行方式生成...")
+        success = self.generate_audio_sync(text, output_path, voice)
 
         return success
 
@@ -144,8 +180,21 @@ class TTSGenerator:
         使用ffprobe
         """
         try:
+            # 使用完整版 ffmpeg 路径
+            _FFPROBE_PATHS = [
+                r'D:\ffmpeg-2026-06-08-git-6028720d70-full_build\bin\ffprobe.exe',
+                r'D:\ffmpeg\bin\ffprobe.exe',
+                'ffprobe'
+            ]
+
+            ffprobe_path = 'ffprobe'
+            for path in _FFPROBE_PATHS:
+                if os.path.exists(path):
+                    ffprobe_path = path
+                    break
+
             cmd = [
-                'ffprobe',
+                ffprobe_path,
                 '-v', 'error',
                 '-show_entries', 'format=duration',
                 '-of', 'default=noprint_wrappers=1:nokey=1',
@@ -154,7 +203,7 @@ class TTSGenerator:
 
             result = subprocess.run(cmd, capture_output=True, text=True)
 
-            if result.returncode == 0:
+            if result.returncode == 0 and result.stdout.strip():
                 return float(result.stdout.strip())
             else:
                 return 0.0

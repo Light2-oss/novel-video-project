@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
 const { v4: uuidv4 } = require('uuid');
+const { pool, testConnection, initDatabase } = require('./db');
 
 // 处理中文文件名编码问题
 function decodeFilename(filename) {
@@ -67,38 +68,168 @@ const upload = multer({
     limits: { fileSize: 10 * 1024 * 1024 }
 });
 
-// Tasks storage
-const tasksFile = path.join(tasksDir, 'tasks', 'tasks.json');
-
-function loadTasks() {
-    try {
-        if (fs.existsSync(tasksFile)) {
-            return JSON.parse(fs.readFileSync(tasksFile, 'utf-8'));
-        }
-    } catch (e) {
-        console.error('Failed to load tasks:', e);
-    }
-    return [];
+// 数据库操作函数
+async function createTask(taskData) {
+    const {
+        id, filename, novelPath, videoType, params,
+        status, progress
+    } = taskData;
+    
+    const [result] = await pool.execute(
+        `INSERT INTO tasks (id, filename, novel_path, video_type, segment_length, image_style, 
+         voice_type, speed, bg_music, volume, resolution, status, progress) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+            id, filename, novelPath, videoType || 'short',
+            params?.segmentLength || 150,
+            params?.imageStyle || '唯美插画',
+            params?.voiceType || '女声温柔',
+            params?.speed || 1.0,
+            params?.bgMusic || '轻音乐',
+            params?.volume || 80,
+            params?.resolution || '1080p',
+            status || 'pending',
+            progress || 0
+        ]
+    );
+    return result;
 }
 
-function saveTasks(tasks) {
-    const tasksDir = path.join(__dirname, 'tasks');
-    if (!fs.existsSync(tasksDir)) {
-        fs.mkdirSync(tasksDir, { recursive: true });
+async function getAllTasks() {
+    const [rows] = await pool.execute(
+        `SELECT * FROM tasks ORDER BY created_at DESC`
+    );
+    return rows.map(row => ({
+        id: row.id,
+        filename: row.filename,
+        novelPath: row.novel_path,
+        videoType: row.video_type,
+        params: {
+            segmentLength: row.segment_length,
+            imageStyle: row.image_style,
+            voiceType: row.voice_type,
+            speed: row.speed,
+            bgMusic: row.bg_music,
+            volume: row.volume,
+            resolution: row.resolution
+        },
+        status: row.status,
+        progress: row.progress,
+        outputPath: row.output_path,
+        outputFilename: row.output_filename,
+        error: row.error,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at
+    }));
+}
+
+async function getTaskById(id) {
+    const [rows] = await pool.execute(
+        `SELECT * FROM tasks WHERE id = ?`,
+        [id]
+    );
+    if (rows.length === 0) return null;
+    
+    const row = rows[0];
+    return {
+        id: row.id,
+        filename: row.filename,
+        novelPath: row.novel_path,
+        videoType: row.video_type,
+        params: {
+            segmentLength: row.segment_length,
+            imageStyle: row.image_style,
+            voiceType: row.voice_type,
+            speed: row.speed,
+            bgMusic: row.bg_music,
+            volume: row.volume,
+            resolution: row.resolution
+        },
+        status: row.status,
+        progress: row.progress,
+        outputPath: row.output_path,
+        outputFilename: row.output_filename,
+        error: row.error,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at
+    };
+}
+
+async function updateTaskStatus(id, updates) {
+    const fields = [];
+    const values = [];
+    
+    if (updates.status !== undefined) {
+        fields.push('status = ?');
+        values.push(updates.status);
     }
-    fs.writeFileSync(tasksFile, JSON.stringify(tasks, null, 2));
+    if (updates.progress !== undefined) {
+        fields.push('progress = ?');
+        values.push(updates.progress);
+    }
+    if (updates.outputPath !== undefined) {
+        fields.push('output_path = ?');
+        values.push(updates.outputPath);
+    }
+    if (updates.outputFilename !== undefined) {
+        fields.push('output_filename = ?');
+        values.push(updates.outputFilename);
+    }
+    if (updates.error !== undefined) {
+        fields.push('error = ?');
+        values.push(updates.error);
+    }
+    
+    if (fields.length === 0) return;
+    
+    values.push(id);
+    const [result] = await pool.execute(
+        `UPDATE tasks SET ${fields.join(', ')} WHERE id = ?`,
+        values
+    );
+    return result;
+}
+
+async function deleteTask(id) {
+    const [result] = await pool.execute(
+        `DELETE FROM tasks WHERE id = ?`,
+        [id]
+    );
+    return result;
+}
+
+async function saveNovelFile(fileInfo) {
+    const [result] = await pool.execute(
+        `INSERT INTO novels (filename, original_name, file_path, file_size) 
+         VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE 
+         original_name = VALUES(original_name),
+         file_path = VALUES(file_path),
+         file_size = VALUES(file_size)`,
+        [fileInfo.filename, fileInfo.originalName, fileInfo.path, fileInfo.size]
+    );
+    return result;
 }
 
 // API Routes
 
 // Upload file
-app.post('/api/upload', upload.single('file'), (req, res) => {
+app.post('/api/upload', upload.single('file'), async (req, res) => {
     try {
         if (!req.file) {
             return res.status(400).json({ error: '请上传文件' });
         }
         // 解码原始文件名用于前端显示
         const decodedOriginalName = decodeFilename(req.file.originalname);
+        
+        // 保存到数据库
+        await saveNovelFile({
+            filename: req.file.filename,
+            originalName: decodedOriginalName,
+            path: req.file.path,
+            size: req.file.size
+        });
+        
         res.json({
             success: true,
             filename: req.file.filename,
@@ -111,9 +242,9 @@ app.post('/api/upload', upload.single('file'), (req, res) => {
 });
 
 // Get all tasks
-app.get('/api/tasks', (req, res) => {
+app.get('/api/tasks', async (req, res) => {
     try {
-        const tasks = loadTasks();
+        const tasks = await getAllTasks();
         res.json({ tasks });
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -121,7 +252,7 @@ app.get('/api/tasks', (req, res) => {
 });
 
 // Create task
-app.post('/api/tasks', (req, res) => {
+app.post('/api/tasks', async (req, res) => {
     try {
         const { novelFile, videoType, params } = req.body;
 
@@ -149,9 +280,7 @@ app.post('/api/tasks', (req, res) => {
             updatedAt: new Date().toISOString()
         };
 
-        const tasks = loadTasks();
-        tasks.unshift(task);
-        saveTasks(tasks);
+        await createTask(task);
 
         // Start generation process
         startGeneration(task);
@@ -163,10 +292,9 @@ app.post('/api/tasks', (req, res) => {
 });
 
 // Get task status
-app.get('/api/tasks/:id/status', (req, res) => {
+app.get('/api/tasks/:id/status', async (req, res) => {
     try {
-        const tasks = loadTasks();
-        const task = tasks.find(t => t.id === req.params.id);
+        const task = await getTaskById(req.params.id);
         if (!task) {
             return res.status(404).json({ error: '任务不存在' });
         }
@@ -177,10 +305,9 @@ app.get('/api/tasks/:id/status', (req, res) => {
 });
 
 // Get single task
-app.get('/api/tasks/:id', (req, res) => {
+app.get('/api/tasks/:id', async (req, res) => {
     try {
-        const tasks = loadTasks();
-        const task = tasks.find(t => t.id === req.params.id);
+        const task = await getTaskById(req.params.id);
         if (!task) {
             return res.status(404).json({ error: '任务不存在' });
         }
@@ -191,23 +318,19 @@ app.get('/api/tasks/:id', (req, res) => {
 });
 
 // Delete task
-app.delete('/api/tasks/:id', (req, res) => {
+app.delete('/api/tasks/:id', async (req, res) => {
     try {
-        let tasks = loadTasks();
-        const taskIndex = tasks.findIndex(t => t.id === req.params.id);
-        if (taskIndex === -1) {
+        const task = await getTaskById(req.params.id);
+        if (!task) {
             return res.status(404).json({ error: '任务不存在' });
         }
-
-        const task = tasks[taskIndex];
 
         // Delete output file if exists
         if (task.outputPath && fs.existsSync(task.outputPath)) {
             fs.unlinkSync(task.outputPath);
         }
 
-        tasks.splice(taskIndex, 1);
-        saveTasks(tasks);
+        await deleteTask(req.params.id);
 
         res.json({ success: true });
     } catch (error) {
@@ -232,14 +355,8 @@ app.get('/api/download/:filename', (req, res) => {
 });
 
 // Generation process
-function startGeneration(task) {
-    const tasks = loadTasks();
-    const taskIndex = tasks.findIndex(t => t.id === task.id);
-    if (taskIndex === -1) return;
-
-    tasks[taskIndex].status = 'processing';
-    tasks[taskIndex].progress = 10;
-    saveTasks(tasks);
+async function startGeneration(task) {
+    await updateTaskStatus(task.id, { status: 'processing', progress: 10 });
 
     const outputFilename = `video_${task.id}.mp4`;
     const outputPath = path.join(outputVideosDir, outputFilename);
@@ -272,18 +389,14 @@ function startGeneration(task) {
     let stdoutData = '';
     let stderrData = '';
 
-    pythonProcess.stdout.on('data', (data) => {
+    pythonProcess.stdout.on('data', async (data) => {
         stdoutData += data.toString();
         // Update progress based on output
         const progressMatch = stdoutData.match(/progress:\s*(\d+)/);
         if (progressMatch) {
-            const tasks = loadTasks();
-            const idx = tasks.findIndex(t => t.id === task.id);
-            if (idx !== -1) {
-                tasks[idx].progress = parseInt(progressMatch[1]);
-                tasks[idx].updatedAt = new Date().toISOString();
-                saveTasks(tasks);
-            }
+            await updateTaskStatus(task.id, { 
+                progress: parseInt(progressMatch[1]) 
+            });
         }
     });
 
@@ -291,33 +404,27 @@ function startGeneration(task) {
         stderrData += data.toString();
     });
 
-    pythonProcess.on('close', (code) => {
-        const tasks = loadTasks();
-        const idx = tasks.findIndex(t => t.id === task.id);
-        if (idx !== -1) {
-            if (code === 0 && fs.existsSync(outputPath)) {
-                tasks[idx].status = 'completed';
-                tasks[idx].progress = 100;
-                tasks[idx].outputPath = outputPath;
-                tasks[idx].outputFilename = outputFilename;
-            } else {
-                tasks[idx].status = 'failed';
-                tasks[idx].error = stderrData || '生成失败';
-            }
-            tasks[idx].updatedAt = new Date().toISOString();
-            saveTasks(tasks);
+    pythonProcess.on('close', async (code) => {
+        if (code === 0 && fs.existsSync(outputPath)) {
+            await updateTaskStatus(task.id, { 
+                status: 'completed', 
+                progress: 100,
+                outputPath: outputPath,
+                outputFilename: outputFilename
+            });
+        } else {
+            await updateTaskStatus(task.id, { 
+                status: 'failed',
+                error: stderrData || '生成失败'
+            });
         }
     });
 
-    pythonProcess.on('error', (err) => {
-        const tasks = loadTasks();
-        const idx = tasks.findIndex(t => t.id === task.id);
-        if (idx !== -1) {
-            tasks[idx].status = 'failed';
-            tasks[idx].error = err.message;
-            tasks[idx].updatedAt = new Date().toISOString();
-            saveTasks(tasks);
-        }
+    pythonProcess.on('error', async (err) => {
+        await updateTaskStatus(task.id, { 
+            status: 'failed',
+            error: err.message
+        });
     });
 }
 
@@ -332,6 +439,27 @@ app.use((err, req, res, next) => {
     }
 });
 
-app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-});
+// 初始化数据库并启动服务器
+async function startServer() {
+    // 测试数据库连接
+    const connected = await testConnection();
+    if (!connected) {
+        console.log('⚠️ 数据库连接失败，请检查 MySQL 配置');
+        console.log('如需修改配置，请编辑 server/db.js 文件');
+        process.exit(1);
+    }
+    
+    // 初始化数据库
+    const initialized = await initDatabase();
+    if (!initialized) {
+        console.log('⚠️ 数据库初始化失败');
+        process.exit(1);
+    }
+    
+    // 启动服务器
+    app.listen(PORT, () => {
+        console.log(`Server running on http://localhost:${PORT}`);
+    });
+}
+
+startServer().catch(console.error);
