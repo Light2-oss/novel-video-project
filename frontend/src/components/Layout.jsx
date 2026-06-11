@@ -1,62 +1,62 @@
-import { Outlet, NavLink } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
+import Sidebar from './Sidebar'
+import { useState } from 'react'
+
+const PAGE_TITLES = {
+  '/generate': '生成视频',
+  '/tasks': '任务列表',
+  '/assets/novels': '小说库',
+  '/assets/images': '图片素材',
+  '/assets/music': '背景音乐',
+  '/stats/overview': '数据概览',
+  '/settings/general': '基本设置',
+  '/settings/api': 'API 配置',
+}
 
 function Layout() {
+  const [collapsed, setCollapsed] = useState(false)
+  const location = useLocation()
+  const pageTitle = PAGE_TITLES[location.pathname] || ''
+
   return (
-    <div className="min-h-screen">
-      {/* Header */}
-      <header className="glass sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-6 py-4">
-          <div className="flex items-center justify-between">
-            {/* Logo */}
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="flex items-center gap-3"
-            >
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-secondary to-accent flex items-center justify-center">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                </svg>
-              </div>
-              <h1 className="text-xl font-bold gradient-text">小说转视频</h1>
-            </motion.div>
+    <div className="admin-layout">
+      {/* Sidebar */}
+      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
 
-            {/* Navigation */}
-            <nav className="flex gap-2">
-              <NavLink
-                to="/generate"
-                className={({ isActive }) =>
-                  `px-5 py-2 rounded-full transition-all duration-300 ${
-                    isActive
-                      ? 'bg-gradient-to-r from-secondary to-accent text-white'
-                      : 'text-gray-400 hover:text-white hover:bg-surface-light'
-                  }`
-                }
-              >
-                生成视频
-              </NavLink>
-              <NavLink
-                to="/tasks"
-                className={({ isActive }) =>
-                  `px-5 py-2 rounded-full transition-all duration-300 ${
-                    isActive
-                      ? 'bg-gradient-to-r from-secondary to-accent text-white'
-                      : 'text-gray-400 hover:text-white hover:bg-surface-light'
-                  }`
-                }
-              >
-                任务列表
-              </NavLink>
-            </nav>
+      {/* Main Area */}
+      <div className={`admin-main ${collapsed ? 'admin-main-expanded' : ''}`}>
+        {/* Top Header */}
+        <header className="admin-header">
+          <div className="flex items-center gap-4">
+            <h1 className="text-xl font-semibold text-white">{pageTitle}</h1>
           </div>
-        </div>
-      </header>
+          <div className="flex items-center gap-4">
+            {/* Breadcrumb */}
+            <div className="hidden md:flex items-center gap-2 text-sm text-gray-400">
+              <span>首页</span>
+              <span>/</span>
+              <span className="text-gray-200">{pageTitle}</span>
+            </div>
+            {/* User Avatar */}
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-secondary to-accent flex items-center justify-center text-white text-sm font-medium">
+              A
+            </div>
+          </div>
+        </header>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-6 py-8">
-        <Outlet />
-      </main>
+        {/* Page Content */}
+        <main className="admin-content">
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25 }}
+          >
+            <Outlet />
+          </motion.div>
+        </main>
+      </div>
     </div>
   )
 }

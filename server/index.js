@@ -131,6 +131,8 @@ async function getAllTasks() {
         outputPath: row.output_path,
         outputFilename: row.output_filename,
         error: row.error,
+        duration: row.duration,
+        logs: row.logs,
         createdAt: row.created_at,
         updatedAt: row.updated_at
     }));
@@ -163,6 +165,8 @@ async function getTaskById(id) {
         outputPath: row.output_path,
         outputFilename: row.output_filename,
         error: row.error,
+        duration: row.duration,
+        logs: row.logs,
         createdAt: row.created_at,
         updatedAt: row.updated_at
     };
@@ -191,6 +195,14 @@ async function updateTaskStatus(id, updates) {
     if (updates.error !== undefined) {
         fields.push('error = ?');
         values.push(updates.error);
+    }
+    if (updates.duration !== undefined) {
+        fields.push('duration = ?');
+        values.push(updates.duration);
+    }
+    if (updates.logs !== undefined) {
+        fields.push('logs = ?');
+        values.push(updates.logs);
     }
     
     if (fields.length === 0) return;
@@ -405,6 +417,7 @@ app.get('/api/download/:filename', (req, res) => {
 
 // Generation process
 async function startGeneration(task) {
+    const startTime = Date.now();
     await updateTaskStatus(task.id, { status: 'processing', progress: 10 });
 
     // 根据视频类型创建子文件夹
@@ -443,28 +456,46 @@ async function startGeneration(task) {
 
     let stdoutData = '';
     let stderrData = '';
+    const logLines = [];
+
+    const addLog = (level, message) => {
+        const timestamp = new Date().toISOString();
+        const line = `[${timestamp}] [${level}] ${message}`;
+        logLines.push(line);
+    };
+
+    addLog('INFO', `任务开始: ${task.filename}, 视频类型: ${task.videoType}`);
+    addLog('INFO', `参数: segmentLength=${task.params.segmentLength}, imageStyle=${task.params.imageStyle}, voiceType=${task.params.voiceType}, resolution=${task.params.resolution}`);
 
     pythonProcess.stdout.on('data', async (data) => {
-        stdoutData += data.toString();
+        const text = data.toString();
+        stdoutData += text;
+        addLog('STDOUT', text.trim());
         // Update progress based on output
         const progressMatch = stdoutData.match(/progress:\s*(\d+)/);
         if (progressMatch) {
-            await updateTaskStatus(task.id, { 
-                progress: parseInt(progressMatch[1]) 
-            });
+            const newProgress = parseInt(progressMatch[1]);
+            await updateTaskStatus(task.id, { progress: newProgress });
+            addLog('INFO', `进度更新: ${newProgress}%`);
         }
     });
 
     pythonProcess.stderr.on('data', (data) => {
-        stderrData += data.toString();
+        const text = data.toString();
+        stderrData += text;
+        addLog('STDERR', text.trim());
     });
 
     pythonProcess.on('close', async (code) => {
+        const elapsedSeconds = Math.round((Date.now() - startTime) / 1000);
+
         if (code === 0 && fs.existsSync(outputPath)) {
             // 获取视频文件信息
             const stats = fs.statSync(outputPath);
             const fileSize = stats.size;
-            
+
+            addLog('INFO', `生成成功, 耗时: ${elapsedSeconds}秒, 文件大小: ${(fileSize / 1024 / 1024).toFixed(2)}MB`);
+
             // 保存视频记录到数据库
             try {
                 await saveVideoRecord({
@@ -472,32 +503,46 @@ async function startGeneration(task) {
                     videoType: task.videoType,
                     filePath: outputPath,
                     fileSize: fileSize,
-                    duration: null,  // 可以通过ffprobe获取，暂时不获取
+                    duration: null,
                     resolution: task.params?.resolution || '1080p'
                 });
-                console.log(`视频记录已保存到数据库: ${outputPath}`);
+                addLog('INFO', '视频记录已保存到数据库');
             } catch (dbError) {
-                console.error('保存视频记录失败:', dbError.message);
+                addLog('ERROR', `保存视频记录失败: ${dbError.message}`);
             }
-            
-            await updateTaskStatus(task.id, { 
-                status: 'completed', 
+
+            await updateTaskStatus(task.id, {
+                status: 'completed',
                 progress: 100,
                 outputPath: outputPath,
-                outputFilename: outputFilename
+                outputFilename: outputFilename,
+                duration: elapsedSeconds,
+                logs: logLines.join('\n')
             });
         } else {
-            await updateTaskStatus(task.id, { 
+            addLog('ERROR', `生成失败, 退出码: ${code}, 耗时: ${elapsedSeconds}秒`);
+            if (stderrData) {
+                addLog('ERROR', `错误详情: ${stderrData.substring(stderrData.length - 2000)}`);
+            }
+
+            await updateTaskStatus(task.id, {
                 status: 'failed',
-                error: stderrData || '生成失败'
+                error: stderrData || '生成失败',
+                duration: elapsedSeconds,
+                logs: logLines.join('\n')
             });
         }
     });
 
     pythonProcess.on('error', async (err) => {
-        await updateTaskStatus(task.id, { 
+        const elapsedSeconds = Math.round((Date.now() - startTime) / 1000);
+        addLog('ERROR', `进程启动失败: ${err.message}`);
+
+        await updateTaskStatus(task.id, {
             status: 'failed',
-            error: err.message
+            error: err.message,
+            duration: elapsedSeconds,
+            logs: logLines.join('\n')
         });
     });
 }

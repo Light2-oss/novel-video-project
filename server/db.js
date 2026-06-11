@@ -90,6 +90,8 @@ async function initDatabase() {
                 output_path VARCHAR(500),
                 output_filename VARCHAR(255),
                 error TEXT,
+                duration INT DEFAULT NULL COMMENT '耗时(秒)',
+                logs LONGTEXT COMMENT '生成日志',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 INDEX idx_status (status),

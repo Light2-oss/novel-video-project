@@ -3,11 +3,13 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { getTasks, deleteTask, getVideoUrl } from '../api'
 import TaskCard from '../components/TaskCard'
 import VideoModal from '../components/VideoModal'
+import TaskLogModal from '../components/TaskLogModal'
 
 function TasksPage() {
   const [tasks, setTasks] = useState([])
   const [loading, setLoading] = useState(true)
   const [selectedVideo, setSelectedVideo] = useState(null)
+  const [selectedLogTask, setSelectedLogTask] = useState(null)
   const [filter, setFilter] = useState('all')
 
   const fetchTasks = useCallback(async () => {
@@ -23,7 +25,6 @@ function TasksPage() {
 
   useEffect(() => {
     fetchTasks()
-    // Poll for updates every 3 seconds
     const interval = setInterval(fetchTasks, 3000)
     return () => clearInterval(interval)
   }, [fetchTasks])
@@ -43,10 +44,15 @@ function TasksPage() {
     }
   }
 
+  const handleShowLog = (task) => {
+    setSelectedLogTask(task)
+  }
+
   const filteredTasks = tasks.filter(task => {
     if (filter === 'all') return true
     if (filter === 'completed') return task.status === 'completed'
     if (filter === 'processing') return task.status === 'processing' || task.status === 'pending'
+    if (filter === 'failed') return task.status === 'failed'
     return true
   })
 
@@ -71,23 +77,27 @@ function TasksPage() {
         className="flex items-center justify-between mb-8"
       >
         <div>
-          <h1 className="text-2xl font-bold gradient-text">任务列表</h1>
           <p className="text-gray-400 mt-1">共 {tasks.length} 个任务</p>
         </div>
 
         {/* Filter */}
         <div className="flex gap-2">
-          {['all', 'completed', 'processing'].map(f => (
+          {[
+            { key: 'all', label: '全部' },
+            { key: 'completed', label: '已完成' },
+            { key: 'processing', label: '处理中' },
+            { key: 'failed', label: '失败' },
+          ].map(f => (
             <button
-              key={f}
-              onClick={() => setFilter(f)}
+              key={f.key}
+              onClick={() => setFilter(f.key)}
               className={`px-4 py-2 rounded-full text-sm transition-all ${
-                filter === f
+                filter === f.key
                   ? 'bg-gradient-to-r from-secondary to-accent text-white'
                   : 'bg-surface text-gray-400 hover:text-white'
               }`}
             >
-              {f === 'all' ? '全部' : f === 'completed' ? '已完成' : '处理中'}
+              {f.label}
             </button>
           ))}
         </div>
@@ -126,6 +136,7 @@ function TasksPage() {
                   task={task}
                   onDelete={() => handleDelete(task.id)}
                   onPreview={() => handlePreview(task)}
+                  onShowLog={() => handleShowLog(task)}
                 />
               </motion.div>
             ))}
@@ -139,6 +150,16 @@ function TasksPage() {
           <VideoModal
             url={selectedVideo}
             onClose={() => setSelectedVideo(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Log Modal */}
+      <AnimatePresence>
+        {selectedLogTask && (
+          <TaskLogModal
+            task={selectedLogTask}
+            onClose={() => setSelectedLogTask(null)}
           />
         )}
       </AnimatePresence>
