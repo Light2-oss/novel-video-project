@@ -9,11 +9,12 @@
     "temp_dir": "D:\\novel_video_project\\temp",
     "split_config": {
         "douyin_count": 5,
-        "douyin_max_length": 50,
+        "douyin_max_length": 300,
         "fanqie_ai_count": 3,
-        "fanqie_ai_max_length": 100,
+        "fanqie_ai_max_length": 500,
         "anime_count": 3,
-        "anime_max_length": 150
+        "anime_max_length": 600,
+        "scenes_per_video": 3
     },
     "sd_api": {
         "provider": "local",
@@ -38,7 +39,7 @@
         "volume": "+0%"
     },
     "video_config": {
-        "fps": 24,
+        "fps": 25,
         "codec": "libx264",
         "audio_codec": "aac",
         "pix_fmt": "yuv420p"

@@ -1,6 +1,6 @@
 """
-图片生成模块
-支持本地 Stable Diffusion API 和回退到纯色图片生成
+图片生成模块 - 增强版
+支持为多个场景批量生成图片，每个场景可生成多张图片
 """
 import os
 import json
@@ -8,7 +8,7 @@ import time
 import base64
 import requests
 import random
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 from pathlib import Path
 
 try:
@@ -19,7 +19,7 @@ except ImportError:
 
 
 class ImageGenerator:
-    """图片生成器 - 支持本地 SD API 和回退到纯色图片"""
+    """图片生成器 - 增强版，支持批量场景图片生成"""
 
     # 预设配色方案
     COLOR_SCHEMES = [
@@ -69,16 +69,27 @@ class ImageGenerator:
         except Exception:
             return False
 
-    def generate_prompt(self, text: str, style: str = "cinematic") -> str:
+    def generate_prompt(self, text: str, style: str = "cinematic", scene_info: Dict = None) -> str:
         """
-        根据文案生成图片提示词
+        根据文案生成图片提示词 - 增强版
         """
         keywords = []
+        
+        # 从场景信息中提取关键词
+        if scene_info:
+            actions = scene_info.get('actions', [])
+            environments = scene_info.get('environments', [])
+            
+            if actions:
+                keywords.extend(actions[:3])
+            if environments:
+                keywords.extend(environments[:3])
 
+        # 情感/主题关键词
         if "爱情" in text or "恋爱" in text or "喜欢" in text:
             keywords.append("romantic")
         if "战斗" in text or "打斗" in text or "战争" in text:
-            keywords.append("action")
+            keywords.append("action battle")
         if "恐怖" in text or "惊悚" in text:
             keywords.append("dark horror")
         if "搞笑" in text or "喜剧" in text:
@@ -87,25 +98,44 @@ class ImageGenerator:
             keywords.append("ancient chinese style")
         if "现代" in text or "都市" in text:
             keywords.append("modern city")
+        if "修仙" in text or "修炼" in text:
+            keywords.append("xianxia cultivation fantasy")
+        if "魔法" in text or "法师" in text:
+            keywords.append("magic fantasy")
+        if "校园" in text or "学生" in text:
+            keywords.append("school campus")
 
         if not keywords:
             keywords.append("cinematic")
 
+        # 构建提示词
         prompt = f"{style}, {' '.join(keywords)}, high quality, detailed, 4k, masterpiece"
+        
+        # 如果文本不太长，加入文本内容作为描述
+        if len(text) < 100:
+            prompt = f"{text}, {prompt}"
+        else:
+            # 取前80个字符作为描述
+            prompt = f"{text[:80]}, {prompt}"
+        
         return prompt
 
-    def generate_image_local_sd(self, prompt: str, output_path: str) -> bool:
+    def generate_image_local_sd(self, prompt: str, output_path: str, 
+                                 width: int = None, height: int = None) -> bool:
         """
         使用本地 Stable Diffusion API 生成图片
         """
         try:
             api_url = self.sd_config.get('api_url', 'http://127.0.0.1:7860/sdapi/v1/txt2img')
             
+            w = width or self.sd_config['image_size']['width']
+            h = height or self.sd_config['image_size']['height']
+            
             payload = {
                 "prompt": prompt,
                 "negative_prompt": self.sd_config.get('negative_prompt', 'low quality, blurry, text, watermark, ugly, deformed'),
-                "width": self.sd_config['image_size']['width'],
-                "height": self.sd_config['image_size']['height'],
+                "width": w,
+                "height": h,
                 "steps": self.sd_config.get('steps', 20),
                 "cfg_scale": self.sd_config.get('cfg_scale', 7),
                 "sampler_name": self.sd_config.get('sampler', 'DPM++ 2M Karras'),
@@ -113,7 +143,7 @@ class ImageGenerator:
                 "n_iter": 1,
             }
 
-            print(f"正在使用本地 SD 生成图片: {prompt[:50]}...")
+            print(f"正在使用本地 SD 生成图片: {prompt[:60]}...")
 
             response = requests.post(api_url, json=payload, timeout=300)
 
@@ -136,24 +166,30 @@ class ImageGenerator:
             print(f"SD 图片生成失败: {str(e)}")
             return False
 
-    def generate_local_image(self, text: str, output_path: str) -> bool:
+    def generate_local_image(self, text: str, output_path: str, 
+                             width: int = None, height: int = None) -> bool:
         """
         生成本地纯色图片（回退方案）
         """
-        width = self.sd_config['image_size']['width']
-        height = self.sd_config['image_size']['height']
+        w = width or self.sd_config['image_size']['width']
+        h = height or self.sd_config['image_size']['height']
 
         try:
             if Image is not None:
-                img = Image.new('RGB', (width, height), color=self.COLOR_SCHEMES[self.color_index])
+                # 使用渐变效果
+                base_color = self.COLOR_SCHEMES[self.color_index]
+                img = Image.new('RGB', (w, h), color=base_color)
                 draw = ImageDraw.Draw(img)
-                for y in range(height):
-                    r, g, b = self.COLOR_SCHEMES[self.color_index]
-                    alpha = 1 - (y / height) * 0.3
-                    draw.line([(0, y), (width, y)], fill=(int(r * alpha), int(g * alpha), int(b * alpha)))
+                
+                # 创建渐变效果
+                for y in range(h):
+                    r, g, b = base_color
+                    alpha = 1 - (y / h) * 0.4
+                    draw.line([(0, y), (w, y)], fill=(int(r * alpha), int(g * alpha), int(b * alpha)))
+                
                 img.save(output_path, 'PNG')
             else:
-                self._create_simple_png(output_path, width, height)
+                self._create_simple_png(output_path, w, h)
 
             self.color_index = (self.color_index + 1) % len(self.COLOR_SCHEMES)
             print(f"本地纯色图片生成成功: {output_path}")
@@ -198,14 +234,16 @@ class ImageGenerator:
         crc_bytes = crc.to_bytes(4, 'big')
         return length + type_bytes + data + crc_bytes
 
-    def generate_image(self, text: str, output_path: str, style: str = "cinematic") -> bool:
+    def generate_image(self, text: str, output_path: str, style: str = "cinematic",
+                       scene_info: Dict = None) -> bool:
         """
         生成图片主入口
         优先使用本地 SD，不可用时回退到纯色图片
         """
+        prompt = self.generate_prompt(text, style, scene_info)
+        
         # 如果本地 SD 可用，尝试使用
         if self.sd_available:
-            prompt = self.generate_prompt(text, style)
             success = self.generate_image_local_sd(prompt, output_path)
             if success:
                 delay = self.constraints.get('delay_between_tasks', 2)
@@ -221,9 +259,43 @@ class ImageGenerator:
             time.sleep(delay)
         return success
 
+    def generate_images_for_scenes(self, scenes: List[Dict], output_dir: str, 
+                                    style: str = "cinematic") -> List[str]:
+        """
+        为多个场景生成图片 - 核心增强功能
+        
+        scenes: 场景列表，每个场景包含 text, actions, environments 等
+        output_dir: 输出目录
+        style: 图片风格
+        
+        返回: 生成的图片路径列表
+        """
+        Path(output_dir).mkdir(parents=True, exist_ok=True)
+        image_paths = []
+        
+        for i, scene in enumerate(scenes):
+            image_name = f"scene_{i:02d}.png"
+            image_path = os.path.join(output_dir, image_name)
+            
+            scene_text = scene.get('text', '')
+            scene_info = {
+                'actions': scene.get('actions', []),
+                'environments': scene.get('environments', [])
+            }
+            
+            print(f"生成场景 {i+1}/{len(scenes)} 图片...")
+            success = self.generate_image(scene_text, image_path, style, scene_info)
+            
+            if success:
+                image_paths.append(image_path)
+            else:
+                print(f"警告: 场景 {i} 图片生成失败")
+        
+        return image_paths
+
     def generate_images_for_content(self, content_list: list, output_dir: str) -> Dict[str, str]:
         """
-        为文案列表批量生成图片
+        为文案列表批量生成图片 - 兼容旧版接口
         """
         Path(output_dir).mkdir(parents=True, exist_ok=True)
         image_paths = {}
@@ -236,7 +308,12 @@ class ImageGenerator:
             image_name = f"{content_type}_{index:02d}.png"
             image_path = os.path.join(output_dir, image_name)
 
-            success = self.generate_image(content, image_path)
+            # 检测风格
+            style = "cinematic"
+            if content_type == 'anime':
+                style = "anime"
+
+            success = self.generate_image(content, image_path, style)
 
             if success:
                 image_paths[f"{content_type}_{index}"] = image_path
